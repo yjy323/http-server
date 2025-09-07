@@ -1,0 +1,161 @@
+# http-conformance / rules.yaml
+
+# === 요청라인/요청대상/URI ===
+- id: R-REQLINE-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "요청라인은 'method SP request-target SP HTTP/1.1' 형식을 따른다"
+
+- id: R-REQLINE-HEADER-GAP-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "요청 시작줄과 첫 헤더 사이에 공백/빈 줄이 있으면 요청을 거절한다"
+
+- id: R-HOST-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "HTTP/1.1 요청은 Host 헤더를 단일로 포함해야 한다(누락/복수 금지)"
+
+- id: R-REQUEST-TARGET-NO-SP-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "요청 대상(request-target)에 미인코딩 공백이 있으면 400으로 거절한다"
+
+- id: R-URI-PCT-ENC-VALID-001
+  level: MUST
+  rfc: ["RFC 3986"]
+  desc: "퍼센트 인코딩은 2자리 16진수여야 하며 위반 시 400으로 거절한다"
+
+- id: R-URI-TOO-LONG-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "서버 한도 초과 URI는 414(URI Too Long)로 거절한다"
+
+- id: R-URI-DOTSEG-001
+  level: MUST
+  rfc: ["RFC 3986"]
+  desc: "경로의 점 세그먼트(.., .)를 제거하는 동등 처리 규칙을 따른다"
+
+# === 헤더 구문/안전 ===
+- id: R-FIELD-COLON-NO-OWS-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "필드명과 콜론 사이 공백(OWS)을 허용하지 않는다"
+
+- id: R-OBS-FOLD-REJECT-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "요청 헤더의 obs-fold(줄 접기) 표현은 거절한다"
+
+- id: R-BARE-CR-REJECT-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "콘텐츠 외 구문에서 단독 CR(Bare CR)을 거절한다"
+
+# === 메시지 프레이밍/본문 길이 ===
+- id: R-TE-OVERRIDES-CL-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "Transfer-Encoding 수신 시 Content-Length를 무시하고 처리 후 연결을 종료한다"
+
+- id: R-TE-FINAL-CHUNKED-REQ-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "요청에 Transfer-Encoding이 있으면 최종 코딩은 반드시 chunked여야 한다"
+
+- id: R-RESP-TE-NO-CL-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "응답에서 Transfer-Encoding이 존재할 때 Content-Length를 함께 보내지 않는다"
+
+- id: R-CL-MULTI-MISMATCH-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "복수 Content-Length 값이 상이하면 요청을 400으로 거절한다"
+
+- id: R-HEAD-NOBODY-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "HEAD 응답은 본문이 없어야 한다(본문 길이 0)"
+
+- id: R-1XX-204-304-NOBODY-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "1xx/204/304 응답은 본문/트레일러가 없어야 한다"
+
+- id: R-1XX-204-CONNECT2XX-NO-CL-001
+  level: MUST
+  rfc: ["RFC 9110","RFC 9112"]
+  desc: "1xx, 204, CONNECT 2xx 응답에는 Content-Length를 포함하지 않는다"
+
+- id: R-HEAD-CL-CONSISTENT-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "HEAD 응답의 Content-Length는 대응 GET 응답의 바디 길이와 일치해야 한다"
+
+- id: R-304-CL-CONSISTENT-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "304 응답의 Content-Length는 동등한 200 응답의 바디 길이와 일치해야 한다"
+
+# === 조건부/범위/캐시 ===
+- id: R-IF-NONE-MATCH-304-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "ETag가 일치하는 조건부 요청은 304로 응답하며 본문이 없어야 한다"
+
+- id: R-304-REQUIRED-HEADERS-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "304 응답 시 본문은 없고 Date/ETag 등 요구되는 헤더를 포함한다"
+
+- id: R-RANGE-VALID-206-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "유효한 Range 요청에는 206과 Content-Range를 반환한다"
+
+- id: R-RANGE-INVALID-416-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "충족 불가능한 Range에는 416을 반환한다"
+
+- id: R-RANGE-416-STAR-CR-001
+  level: SHOULD
+  rfc: ["RFC 9110"]
+  desc: "416 응답에는 Content-Range: */{length} 형식으로 유효 범위를 고지한다"
+
+# === 연결/프로토콜/용량 한계 ===
+- id: R-CONNECTION-CLOSE-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "'Connection: close' 수신 시 현재 메시지 처리 후 연결을 종료한다"
+
+- id: R-METHOD-UNSUPPORTED-405-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "미지원 메서드는 405와 Allow 헤더로 응답한다"
+
+- id: R-404-NOTFOUND-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "존재하지 않는 리소스는 404로 응답한다"
+
+- id: R-HTTP-VERSION-505-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "서버가 지원하지 않는 HTTP 버전의 요청에 505를 반환한다"
+
+- id: R-PAYLOAD-TOO-LARGE-413-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "요청 본문이 서버 한도를 초과하면 413을 반환하며 필요 시 Retry-After를 포함한다"
+
+- id: R-LENGTH-REQUIRED-411-001
+  level: MUST
+  rfc: ["RFC 9110"]
+  desc: "길이 명시가 필요한 리소스에 Content-Length가 없으면 411을 반환한다"
+
+- id: R-EXPECT-100-CONTINUE-001
+  level: MUST
+  rfc: ["RFC 9112"]
+  desc: "Expect: 100-continue 수신 시 수락이면 100을 먼저, 거절이면 본문을 읽지 않고 최종 상태코드를 보낸다"

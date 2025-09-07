@@ -1,0 +1,321 @@
+# tests/scenarios.yaml (full, all rules covered)
+
+# --- 기본 성공 케이스 (응답 헤더 XOR 검사로 RESP-TE-NO-CL 커버) ---
+- id: S-GET-OK-001
+  rules: [R-RESP-TE-NO-CL-001]
+  stimulus: { method: GET, path: "/static/ok.txt", headers: { Host: "example.test" } }
+  oracle:
+    status: 200
+    header_exists: ["Date","Content-Type"]
+    header_mutually_exclusive: ["Content-Length","Transfer-Encoding"]   # 둘 동시 금지
+
+# --- 요청라인/문법 경계 ---
+- id: S-REQLINE-BAD-001
+  rules: [R-REQLINE-001]
+  stimulus: { request_line_raw: "GET\t/ HTTP/1.1" }   # 탭 포함
+  oracle: { status: 400, connection_must_close: true }
+
+- id: S-REQLINE-HEADER-GAP-001
+  rules: [R-REQLINE-HEADER-GAP-001]
+  stimulus:
+    request_raw: |
+      GET / HTTP/1.1
+
+      Host: example.test
+  oracle: { status: 400, connection_must_close: true }
+
+- id: S-REQUEST-TARGET-SP-001
+  rules: [R-REQUEST-TARGET-NO-SP-001]
+  stimulus: { request_line_raw: "GET /a b HTTP/1.1\r\nHost: example.test\r\n\r\n" }
+  oracle: { status: 400 }
+
+- id: S-URI-BAD-PCTENC-001
+  rules: [R-URI-PCT-ENC-VALID-001]
+  stimulus: { method: GET, path: "/a%GZb", headers: { Host: "example.test" } }
+  oracle: { status: 400 }
+
+- id: S-URI-TOO-LONG-001
+  rules: [R-URI-TOO-LONG-001]
+  stimulus: { method: GET, path: "/"+ "a"*10000, headers: { Host: "example.test" } }
+  oracle:   { status: 414 }
+
+- id: S-URI-DOTSEG-PAIR-001
+  rules: [R-URI-DOTSEG-001]
+  stimulus_pair:
+    a: { method: GET, path: "/a/c", headers: { Host: "example.test" } }
+    b: { method: GET, path: "/a/b/../c", headers: { Host: "example.test" } }
+  oracle_pair_equal: { status: 200, body_equal: true }
+
+# --- Host / 필드 구문 ---
+- id: S-HOST-ABSENT-001
+  rules: [R-HOST-001]
+  stimulus: { method: GET, path: "/", headers: {} }
+  oracle:   { status: 400 }
+
+- id: S-HOST-DUP-001
+  rules: [R-HOST-001]
+  stimulus:
+    method: GET
+    path: "/"
+    headers_multi:
+      Host: ["example.test","evil.test"]
+  oracle: { status: 400 }
+
+- id: S-FIELD-COLON-OWS-001
+  rules: [R-FIELD-COLON-NO-OWS-001]
+  stimulus:
+    method: GET
+    path: "/"
+    headers_raw: "Host : example.test\r\n"
+  oracle: { status: 400 }
+
+- id: S-OBS-FOLD-REQUEST-001
+  rules: [R-OBS-FOLD-REJECT-001]
+  stimulus:
+    method: GET
+    path: "/"
+    headers_raw: "X-Test: ok\r\n\tfolded: value\r\n"
+    headers: { Host: "example.test" }
+  oracle: { status: 400 }
+
+- id: S-BARE-CR-REQUEST-001
+  rules: [R-BARE-CR-REJECT-001]
+  stimulus:
+    method: GET
+    path: "/"
+    headers_raw: "X-Bare: bad\ronly\n"
+    headers: { Host: "example.test" }
+  oracle: { status: 400 }
+
+# --- 프레이밍/본문 길이 ---
+- id: S-CL-TE-MIX-REQUEST-001
+  rules: [R-TE-OVERRIDES-CL-001]
+  stimulus:
+    method: POST
+    path: "/static/ok.txt"
+    headers_raw: |
+      Transfer-Encoding: chunked
+      Content-Length: 5
+    body_chunked: "5\r\nhello\r\n0\r\n\r\n"
+    headers: { Host: "example.test" }
+  oracle: { status_any: [200,201,204,400], connection_must_close: true }
+
+- id: S-TE-NO-CHUNKED-REQ-001
+  rules: [R-TE-FINAL-CHUNKED-REQ-001]
+  stimulus:
+    method: POST
+    path: "/items"
+    headers_raw: "Transfer-Encoding: gzip\r\n"
+    headers: { Host: "example.test", Content-Type: "application/json" }
+    body_raw: '{"x":1}'
+  oracle: { status_any: [400,501], connection_must_close: true }
+
+- id: S-RESP-CHUNKED-NO-CL-001
+  rules: [R-RESP-TE-NO-CL-001]
+  stimulus: { method: GET, path: "/__chunked", headers: { Host: "example.test" } }
+  oracle: { status: 200, header_exists: ["Transfer-Encoding"], header_absent: ["Content-Length"] }
+  requires: { endpoint: "/__chunked" }   # 없으면 스킵
+
+- id: S-CL-MULTI-MISMATCH-001
+  rules: [R-CL-MULTI-MISMATCH-001]
+  stimulus:
+    method: POST
+    path: "/"
+    headers_multi:
+      Content-Length: ["5","7"]
+      Host: ["example.test"]
+    body_raw: "hello"
+  oracle: { status: 400, connection_must_close: true }
+
+- id: S-HEAD-NOBODY-001
+  rules: [R-HEAD-NOBODY-001]
+  stimulus: { method: HEAD, path: "/static/ok.txt", headers: { Host: "example.test" } }
+  oracle:   { status: 200, body_length: 0, correlate_with: "S-GET-OK-001" }
+
+- id: S-HEAD-CL-CONSISTENT-001
+  rules: [R-HEAD-CL-CONSISTENT-001, R-HEAD-NOBODY-001]
+  stimulus: { method: HEAD, path: "/static/ok.txt", headers: { Host: "example.test" } }
+  oracle:
+    status: 200
+    body_length: 0
+    header_exists: ["Content-Length"]
+    cl_equals_source_body_length: "S-GET-OK-001"   # GET의 바디 길이와 동일해야 함
+
+- id: S-1XX-204-304-NOBODY-001
+  rules: [R-1XX-204-304-NOBODY-001]
+  stimulus: { method: GET, path: "/__simulate_204", headers: { Host: "example.test" } }
+  oracle:   { status: 204, body_length: 0, header_absent: ["Content-Length","Transfer-Encoding"] }
+  requires: { endpoint: "/__simulate_204" }
+
+- id: S-100-CONTINUE-NO-CL-001
+  rules: [R-EXPECT-100-CONTINUE-001, R-1XX-204-CONNECT2XX-NO-CL-001]
+  stimulus:
+    method: POST
+    path: "/items"
+    headers: { Host: "example.test", Expect: "100-continue", Content-Length: "18", Content-Type: "application/json" }
+    body_raw: '{"name":"gamma"}'
+  oracle:
+    interim_status: 100
+    interim_header_absent: ["Content-Length"]
+    status_any: [100,200,201,204]
+
+# --- 조건부/범위/캐시 ---
+- id: S-IF-NONE-MATCH-304-001
+  rules: [R-IF-NONE-MATCH-304-001, R-304-REQUIRED-HEADERS-001]
+  stimulus:
+    method: GET
+    path: "/static/ok.txt"
+    headers_from_previous:
+      source: "S-GET-OK-001"
+      take_header: "ETag"
+      as: "If-None-Match"
+    headers: { Host: "example.test" }
+  oracle: { status: 304, body_length: 0, header_exists: ["Date","ETag"] }
+
+- id: S-304-CL-CONSISTENT-001
+  rules: [R-304-CL-CONSISTENT-001]
+  stimulus:
+    method: GET
+    path: "/static/ok.txt"
+    headers_from_previous:
+      source: "S-GET-OK-001"
+      take_header: "ETag"
+      as: "If-None-Match"
+    headers: { Host: "example.test" }
+  oracle:
+    status: 304
+    body_length: 0
+    cl_optional_equals_source_body_length: "S-GET-OK-001"  # CL가 있으면 200 바디 길이와 동일
+
+- id: S-RANGE-VALID-001
+  rules: [R-RANGE-VALID-206-001]
+  stimulus:
+    method: GET
+    path: "/static/big.bin"
+    headers: { Host: "example.test", Range: "bytes=0-4" }
+  oracle:
+    status: 206
+    header_exists: ["Content-Range"]
+
+- id: S-RANGE-INVALID-001
+  rules: [R-RANGE-INVALID-416-001, R-RANGE-416-STAR-CR-001]
+  stimulus:
+    method: GET
+    path: "/static/big.bin"
+    headers: { Host: "example.test", Range: "bytes=999999-" }
+  oracle:
+    status: 416
+    header_exists: ["Content-Range"]
+    header_value_pattern:
+      Content-Range: "^\\*/\\d+$"
+
+# --- 연결/프로토콜/상태 ---
+- id: S-CONNECTION-CLOSE-001
+  rules: [R-CONNECTION-CLOSE-001]
+  stimulus: { method: GET, path: "/static/ok.txt", headers: { Host: "example.test", Connection: "close" } }
+  oracle:   { status: 200, connection_must_close: true }
+
+- id: S-METHOD-UNSUPPORTED-405-001
+  rules: [R-METHOD-UNSUPPORTED-405-001]
+  stimulus: { method: TRACE, path: "/static/ok.txt", headers: { Host: "example.test" } }
+  oracle:   { status: 405, header_exists: ["Allow"] }
+
+- id: S-404-NOTFOUND-001
+  rules: [R-404-NOTFOUND-001]
+  stimulus: { method: GET, path: "/missing", headers: { Host: "example.test" } }
+  oracle:   { status: 404 }
+
+- id: S-HTTP-VERSION-505-001
+  rules: [R-HTTP-VERSION-505-001]
+  stimulus: { request_line_raw: "GET / HTTP/1.2\r\nHost: example.test\r\n\r\n" }
+  oracle: { status: 505 }
+
+# --- 본문 크기/길이 요구 ---
+- id: S-PAYLOAD-TOO-LARGE-001
+  rules: [R-PAYLOAD-TOO-LARGE-413-001]
+  stimulus:
+    method: POST
+    path: "/__limit_1kb"
+    headers: { Host: "example.test", Content-Type: "application/octet-stream" }
+    body_repeat: { char: "x", times: 2048 }    # 2 KiB
+  oracle: { status: 413 }
+  requires: { endpoint: "/__limit_1kb" }
+
+- id: S-LENGTH-REQUIRED-001
+  rules: [R-LENGTH-REQUIRED-411-001]
+  stimulus:
+    method: POST
+    path: "/__length_required"
+    headers: { Host: "example.test" }          # CL/TE 없음
+    body_raw: "abc"
+  oracle: { status: 411 }
+  requires: { endpoint: "/__length_required" }
+
+# --- 메서드별 보강 (비코어, 기능 확인용) ---
+- id: S-HEAD-404
+  rules: []
+  stimulus: { method: HEAD, path: "/missing", headers: { Host: "example.test" } }
+  oracle:   { status: 404, body_length: 0 }
+
+- id: S-POST-201-LOCATION
+  rules: []
+  stimulus:
+    method: POST
+    path: "/items"
+    headers: { Host: "example.test", Content-Type: "application/json" }
+    body_raw: '{"name":"alpha"}'
+  oracle: { status: 201, header_exists: ["Location"] }
+
+- id: S-POST-204
+  rules: []
+  stimulus:
+    method: POST
+    path: "/items"
+    headers: { Host: "example.test", Content-Type: "application/json" }
+    body_raw: '{"name":"beta"}'
+  oracle: { status_any: [200,204] }
+
+- id: S-POST-UNSUPPORTED-415
+  rules: []
+  stimulus:
+    method: POST
+    path: "/items"
+    headers: { Host: "example.test", Content-Type: "application/x-weird" }
+    body_raw: "..."
+  oracle: { status: 415 }
+
+- id: S-POST-EXPECT-100
+  rules: [R-EXPECT-100-CONTINUE-001]
+  stimulus:
+    method: POST
+    path: "/items"
+    headers: { Host: "example.test", Expect: "100-continue", Content-Length: "18", Content-Type: "application/json" }
+    body_raw: '{"name":"gamma"}'
+  oracle: { status_any: [100,200,201,204] }
+
+- id: S-DELETE-204
+  rules: []
+  stimulus: { method: DELETE, path: "/items/123", headers: { Host: "example.test" } }
+  oracle:   { status_any: [200,204] }
+
+- id: S-DELETE-IDEMPOTENT
+  rules: []
+  stimulus_pair:
+    a: { method: DELETE, path: "/items/123", headers: { Host: "example.test" } }
+    b: { method: DELETE, path: "/items/123", headers: { Host: "example.test" } }
+  oracle_pair:
+    a: { status_any: [200,204] }
+    b: { status_any: [204,404] }
+
+- id: S-DELETE-404
+  rules: []
+  stimulus: { method: DELETE, path: "/items/not-exist", headers: { Host: "example.test" } }
+  oracle:   { status: 404 }
+
+- id: S-DELETE-IFMATCH-412
+  rules: []
+  stimulus:
+    method: DELETE
+    path: "/items/456"
+    headers: { Host: "example.test", If-Match: "\"wrong-etag\"" }
+  oracle: { status: 412 }

@@ -1,0 +1,36 @@
+# tests/profiles/http11_core.yaml
+
+profile: http11_core
+min_pass: 99.0
+must_pass: 100.0
+
+includes:
+  # 요청라인/URI/헤더 구문
+  - S-REQLINE-BAD-001
+  - S-REQLINE-HEADER-GAP-001
+  - S-REQUEST-TARGET-SP-001
+  - S-URI-BAD-PCTENC-001
+  - S-URI-TOO-LONG-001
+  - S-URI-DOTSEG-PAIR-001
+  - S-HOST-ABSENT-001
+  - S-HOST-DUP-001
+  - S-FIELD-COLON-OWS-001
+  - S-OBS-FOLD-REQUEST-001
+  - S-BARE-CR-REQUEST-001
+
+  # 프레이밍/길이
+  - S-CL-TE-MIX-REQUEST-001
+  - S-TE-NO-CHUNKED-REQ-001
+  - S-RESP-CHUNKED-NO-CL-001   # requires: /__chunked (없으면 스킵)
+  - S-CL-MULTI-MISMATCH-001
+  - S-1XX-204-304-NOBODY-001   # requires: /__simulate_204 (없으면 스킵)
+
+  # 연결/프로토콜/오류
+  - S-CONNECTION-CLOSE-001
+  - S-METHOD-UNSUPPORTED-405-001
+  - S-404-NOTFOUND-001
+  - S-HTTP-VERSION-505-001
+
+  # 본문 크기/길이 요구(환경 의존)
+  - S-PAYLOAD-TOO-LARGE-001    # requires: /__limit_1kb
+  - S-LENGTH-REQUIRED-001      # requires: /__length_required
