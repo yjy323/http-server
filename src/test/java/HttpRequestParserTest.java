@@ -1,0 +1,122 @@
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.httpserver.core.HttpMethod;
+import com.httpserver.core.HttpRequest;
+import com.httpserver.core.HttpVersion;
+import com.httpserver.parser.HttpRequestParser;
+import com.httpserver.parser.ParseResult;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+
+public class HttpRequestParserTest {
+    
+    private HttpRequestParser parser;
+    
+    @BeforeEach
+    void setUp() {
+        parser = new HttpRequestParser();
+    }
+    
+    @Test
+    void testCompleteHttpRequestParsing() {
+        String httpRequest = "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals(HttpMethod.GET, request.getMethod());
+        assertEquals("/", request.getPath());
+        assertEquals(HttpVersion.HTTP_1_1, request.getVersion());
+        assertEquals("example.com", request.getHeader("Host"));
+    }
+    
+    @Test
+    void testCompletePostRequestParsing() {
+        String httpRequest = "POST /items HTTP/1.1\r\nHost: api.com\r\nContent-Type: application/json\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals(HttpMethod.POST, request.getMethod());
+        assertEquals("/items", request.getPath());
+        assertEquals("api.com", request.getHeader("Host"));
+        assertEquals("application/json", request.getHeader("Content-Type"));
+    }
+    
+    @Test
+    void testCustomHeaderParsing() {
+        String httpRequest = "GET / HTTP/1.1\r\nHost: test.com\r\nX-Custom: custom-value\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals("test.com", request.getHeader("Host"));
+        assertEquals("custom-value", request.getHeader("X-Custom"));
+    }
+    
+    @Test
+    void testHeadMethodParsing() {
+        String httpRequest = "HEAD /status HTTP/1.1\r\nHost: health.com\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals(HttpMethod.HEAD, request.getMethod());
+        assertEquals("/status", request.getPath());
+        assertEquals("health.com", request.getHeader("Host"));
+    }
+    
+    @Test
+    void testIncompleteRequestParsing() {
+        String incompleteRequest = "GET / HTTP/1.1\r\nHost:";
+        ByteBuffer buffer = ByteBuffer.wrap(incompleteRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isIncomplete());
+    }
+    
+    @Test
+    void testInvalidRequestLineError() {
+        String invalidRequest = "INVALID / HTTP/1.1\r\nHost: example.com\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(invalidRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isError());
+        assertEquals(405, result.getError().getHttpStatus());
+    }
+    
+    @Test
+    void testMissingHostHeaderError() {
+        String requestWithoutHost = "GET / HTTP/1.1\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(requestWithoutHost.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isError());
+        assertEquals(400, result.getError().getHttpStatus());
+        assertTrue(result.getError().getMessage().contains("Host"));
+    }
+    
+    @Test
+    void testUnsupportedHttpVersionError() {
+        String requestWithBadVersion = "GET / HTTP/1.2\r\nHost: example.com\r\n\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(requestWithBadVersion.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isError());
+        assertEquals(505, result.getError().getHttpStatus());
+    }
+}
