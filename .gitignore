@@ -3,6 +3,8 @@
 
 ### Manual Setting ###
 .git-commit-template
+GEMINI.md
+CLAUDE.md
 
 ### Eclipse ###
 .metadata
