@@ -1,6 +1,6 @@
 package com.httpserver.core;
 
-import com.httpserver.parser.RequestLine;
+import com.httpserver.parser.model.RequestLine;
 
 public class HttpRequest {
     private final RequestLine requestLine;

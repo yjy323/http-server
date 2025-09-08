@@ -6,7 +6,7 @@ import com.httpserver.core.HttpMethod;
 import com.httpserver.core.HttpRequest;
 import com.httpserver.core.HttpVersion;
 import com.httpserver.parser.HttpRequestParser;
-import com.httpserver.parser.ParseResult;
+import com.httpserver.parser.model.ParseResult;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 

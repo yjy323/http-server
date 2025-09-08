@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.httpserver.core.HttpMethod;
 import com.httpserver.core.HttpVersion;
 import com.httpserver.parser.HttpParseException;
-import com.httpserver.parser.RequestLine;
+import com.httpserver.parser.model.RequestLine;
 
 public class RequestLineTest {
     

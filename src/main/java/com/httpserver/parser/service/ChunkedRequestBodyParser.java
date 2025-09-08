@@ -1,24 +1,25 @@
-package com.httpserver.parser;
+package com.httpserver.parser.service;
 
 import com.httpserver.core.HttpHeaders;
+import com.httpserver.parser.HttpParseException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class ChunkedBodyParser extends BodyParser {
+public class ChunkedRequestBodyParser extends RequestBodyParser {
     
     private List<byte[]> chunkData = new ArrayList<>();
     private List<String> trailerLines = new ArrayList<>();
     private int currentChunkSize = -1;
     
     @Override
-    public BodyParseResult parseBody(String content, StringBuilder buffer, HttpHeaders headers) throws HttpParseException {
+    public RequestBodyParseResult parseBody(String content, StringBuilder buffer, HttpHeaders headers) throws HttpParseException {
         while (true) {
             if (currentChunkSize == -1) {
                 // 청크 크기 읽기
                 if (!content.contains("\r\n")) {
-                    return BodyParseResult.incomplete();
+                    return RequestBodyParseResult.incomplete();
                 }
                 
                 int crlfPos = content.indexOf("\r\n");
@@ -39,7 +40,7 @@ public class ChunkedBodyParser extends BodyParser {
                 
                 if (currentChunkSize == 0) {
                     // 종료 청크 - 트레일러 파싱 필요
-                    return BodyParseResult.trailerNeeded();
+                    return RequestBodyParseResult.trailerNeeded();
                 }
             }
             
@@ -48,7 +49,7 @@ public class ChunkedBodyParser extends BodyParser {
             byte[] contentBytes = content.getBytes(StandardCharsets.UTF_8);
             
             if (contentBytes.length < totalNeeded) {
-                return BodyParseResult.incomplete();
+                return RequestBodyParseResult.incomplete();
             }
             
             // 청크 데이터 추출 (CRLF 제외)
@@ -70,12 +71,12 @@ public class ChunkedBodyParser extends BodyParser {
         }
     }
     
-    public BodyParseResult parseTrailer(String content, StringBuilder buffer) throws HttpParseException {
+    public RequestBodyParseResult parseTrailer(String content, StringBuilder buffer) throws HttpParseException {
         // 트레일러 헤더 파싱 (빈 라인으로 종료)
         if (content.equals("\r\n")) {
             // 빈 트레일러 - 파싱 완료
             buffer.delete(0, 2);
-            return BodyParseResult.complete(combineChunkedData(), trailerLines);
+            return RequestBodyParseResult.complete(combineChunkedData(), trailerLines);
         } else if (content.contains("\r\n\r\n")) {
             // 트레일러 헤더들이 있음
             int trailerEnd = content.indexOf("\r\n\r\n");
@@ -87,9 +88,9 @@ public class ChunkedBodyParser extends BodyParser {
             
             // 트레일러 부분과 구분자를 버퍼에서 제거
             buffer.delete(0, trailerEnd + 4);
-            return BodyParseResult.complete(combineChunkedData(), trailerLines);
+            return RequestBodyParseResult.complete(combineChunkedData(), trailerLines);
         } else {
-            return BodyParseResult.incomplete();
+            return RequestBodyParseResult.incomplete();
         }
     }
     

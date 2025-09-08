@@ -3,7 +3,7 @@ package com.httpserver.server;
 import com.httpserver.core.HttpRequest;
 import com.httpserver.parser.HttpParseException;
 import com.httpserver.parser.HttpRequestParser;
-import com.httpserver.parser.ParseResult;
+import com.httpserver.parser.model.ParseResult;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;

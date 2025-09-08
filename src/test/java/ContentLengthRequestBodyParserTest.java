@@ -3,19 +3,19 @@ import org.junit.jupiter.api.BeforeEach;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.httpserver.core.HttpHeaders;
-import com.httpserver.parser.ContentLengthBodyParser;
-import com.httpserver.parser.BodyParser;
+import com.httpserver.parser.service.ContentLengthRequestBodyParser;
+import com.httpserver.parser.service.RequestBodyParser;
 import com.httpserver.parser.HttpParseException;
 import java.util.Arrays;
 import java.util.List;
 
-public class ContentLengthBodyParserTest {
+public class ContentLengthRequestBodyParserTest {
     
-    private ContentLengthBodyParser parser;
+    private ContentLengthRequestBodyParser parser;
     
     @BeforeEach
     void setUp() {
-        parser = new ContentLengthBodyParser();
+        parser = new ContentLengthRequestBodyParser();
     }
     
     @Test
@@ -24,7 +24,7 @@ public class ContentLengthBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody("some body data", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("some body data", buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(0, result.getBodyData().length);
@@ -36,7 +36,7 @@ public class ContentLengthBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Content-Length: 0");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody("", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("", buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(0, result.getBodyData().length);
@@ -49,7 +49,7 @@ public class ContentLengthBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Content-Length: 13");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody(bodyContent, buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody(bodyContent, buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(13, result.getBodyData().length);
@@ -64,7 +64,7 @@ public class ContentLengthBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Content-Length: 13");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody(bodyContent, buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody(bodyContent, buffer, headers);
         
         assertTrue(result.isIncomplete());
         assertNull(result.getBodyData());
@@ -81,7 +81,7 @@ public class ContentLengthBodyParserTest {
         );
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody(jsonBody, buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody(jsonBody, buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(jsonBody.length(), result.getBodyData().length);
@@ -97,7 +97,7 @@ public class ContentLengthBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Content-Length: 13");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody(bodyContent + extraData, buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody(bodyContent + extraData, buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(13, result.getBodyData().length);
@@ -123,7 +123,7 @@ public class ContentLengthBodyParserTest {
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
         // 음수 Content-Length는 빈 바디로 처리됨
-        BodyParser.BodyParseResult result = parser.parseBody("some data", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("some data", buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(0, result.getBodyData().length);
@@ -136,7 +136,7 @@ public class ContentLengthBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Content-Length: 1000");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody(largeBody, buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody(largeBody, buffer, headers);
         
         assertTrue(result.isComplete());
         assertEquals(1000, result.getBodyData().length);

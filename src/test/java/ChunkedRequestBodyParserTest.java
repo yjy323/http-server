@@ -3,19 +3,19 @@ import org.junit.jupiter.api.BeforeEach;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.httpserver.core.HttpHeaders;
-import com.httpserver.parser.ChunkedBodyParser;
-import com.httpserver.parser.BodyParser;
+import com.httpserver.parser.service.ChunkedRequestBodyParser;
+import com.httpserver.parser.service.RequestBodyParser;
 import com.httpserver.parser.HttpParseException;
 import java.util.Arrays;
 import java.util.List;
 
-public class ChunkedBodyParserTest {
+public class ChunkedRequestBodyParserTest {
     
-    private ChunkedBodyParser parser;
+    private ChunkedRequestBodyParser parser;
     
     @BeforeEach
     void setUp() {
-        parser = new ChunkedBodyParser();
+        parser = new ChunkedRequestBodyParser();
     }
     
     @Test
@@ -25,7 +25,7 @@ public class ChunkedBodyParserTest {
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
         // 첫 번째 청크 파싱
-        BodyParser.BodyParseResult result = parser.parseBody("5\r\nHello\r\n0\r\n", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("5\r\nHello\r\n0\r\n", buffer, headers);
         
         assertTrue(result.needsTrailer());
         assertEquals("", buffer.toString()); // 종료 청크까지 처리됨
@@ -37,7 +37,7 @@ public class ChunkedBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Transfer-Encoding: chunked");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody("7\r\nMozilla\r\n9\r\nDeveloper\r\n7\r\nNetwork\r\n0\r\n", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("7\r\nMozilla\r\n9\r\nDeveloper\r\n7\r\nNetwork\r\n0\r\n", buffer, headers);
         
         assertTrue(result.needsTrailer());
         assertEquals("", buffer.toString());
@@ -49,7 +49,7 @@ public class ChunkedBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Transfer-Encoding: chunked");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody("5;charset=utf-8\r\nHello\r\n0\r\n", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("5;charset=utf-8\r\nHello\r\n0\r\n", buffer, headers);
         
         assertTrue(result.needsTrailer());
         assertEquals("", buffer.toString());
@@ -61,7 +61,7 @@ public class ChunkedBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Transfer-Encoding: chunked");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody("5", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("5", buffer, headers);
         
         assertTrue(result.isIncomplete());
     }
@@ -72,7 +72,7 @@ public class ChunkedBodyParserTest {
         List<String> headerLines = Arrays.asList("Host: example.com", "Transfer-Encoding: chunked");
         HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
         
-        BodyParser.BodyParseResult result = parser.parseBody("A\r\nHello", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("A\r\nHello", buffer, headers);
         
         assertTrue(result.isIncomplete());
     }
@@ -109,7 +109,7 @@ public class ChunkedBodyParserTest {
         parser.parseBody("4\r\ntest\r\n0\r\n", buffer, headers);
         
         // 이제 빈 트레일러 파싱
-        BodyParser.BodyParseResult result = parser.parseTrailer("\r\n", buffer);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseTrailer("\r\n", buffer);
         
         assertTrue(result.isComplete());
         assertEquals("test", new String(result.getBodyData()));
@@ -127,7 +127,7 @@ public class ChunkedBodyParserTest {
         parser.parseBody("4\r\ndata\r\n0\r\n", buffer, headers);
         
         // 트레일러 파싱
-        BodyParser.BodyParseResult result = parser.parseTrailer("Expires: Wed, 21 Oct 2015 07:28:00 GMT\r\n\r\n", buffer);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseTrailer("Expires: Wed, 21 Oct 2015 07:28:00 GMT\r\n\r\n", buffer);
         
         assertTrue(result.isComplete());
         assertEquals("data", new String(result.getBodyData()));
@@ -142,7 +142,7 @@ public class ChunkedBodyParserTest {
         StringBuilder buffer = new StringBuilder("4\r\ntest\r\n0\r\nExpires: Wed");
         parser.parseBody("4\r\ntest\r\n0\r\n", buffer, null);
         
-        BodyParser.BodyParseResult result = parser.parseTrailer("Expires: Wed", buffer);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseTrailer("Expires: Wed", buffer);
         
         assertTrue(result.isIncomplete());
     }
@@ -158,7 +158,7 @@ public class ChunkedBodyParserTest {
         
         // 리셋 후 새로운 요청 파싱
         buffer = new StringBuilder("3\r\nfoo\r\n0\r\n");
-        BodyParser.BodyParseResult result = parser.parseBody("3\r\nfoo\r\n0\r\n", buffer, headers);
+        RequestBodyParser.RequestBodyParseResult result = parser.parseBody("3\r\nfoo\r\n0\r\n", buffer, headers);
         
         assertTrue(result.needsTrailer());
     }

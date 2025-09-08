@@ -1,6 +1,7 @@
-package com.httpserver.parser;
+package com.httpserver.parser.model;
 
 import com.httpserver.core.HttpRequest;
+import com.httpserver.parser.HttpParseException;
 
 public class ParseResult {
     public enum Status { INCOMPLETE, COMPLETE, ERROR }

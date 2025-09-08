@@ -2,6 +2,13 @@ package com.httpserver.parser;
 
 import com.httpserver.core.HttpHeaders;
 import com.httpserver.core.HttpRequest;
+import com.httpserver.parser.service.RequestLineParser;
+import com.httpserver.parser.service.RequestHeaderParser;
+import com.httpserver.parser.service.RequestBodyParser;
+import com.httpserver.parser.service.ContentLengthRequestBodyParser;
+import com.httpserver.parser.service.ChunkedRequestBodyParser;
+import com.httpserver.parser.model.RequestLine;
+import com.httpserver.parser.model.ParseResult;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -15,8 +22,8 @@ public class HttpRequestParser {
     private StringBuilder buffer = new StringBuilder();
     private RequestLine requestLine = null;
     private HttpHeaders headers = null;
-    private BodyParser bodyParser = null;
-    private ChunkedBodyParser chunkedParser = null;
+    private RequestBodyParser bodyParser = null;
+    private ChunkedRequestBodyParser chunkedParser = null;
     
     public ParseResult parse(ByteBuffer input) {
         try {
@@ -43,7 +50,7 @@ public class HttpRequestParser {
         while (true) {
             switch (currentState) {
                 case REQUEST_LINE:
-                    LineParser.LineParseResult lineResult = LineParser.parseRequestLine(content);
+                    RequestLineParser.RequestLineParseResult lineResult = RequestLineParser.parseRequestLine(content);
                     if (!lineResult.isComplete()) {
                         return ParseResult.incomplete();
                     }
@@ -55,7 +62,7 @@ public class HttpRequestParser {
                     break;
                     
                 case HEADERS:
-                    HttpHeaderParser.HeaderParseResult headerResult = HttpHeaderParser.parseHeaders(content);
+                    RequestHeaderParser.RequestHeaderParseResult headerResult = RequestHeaderParser.parseHeaders(content);
                     if (!headerResult.isComplete()) {
                         return ParseResult.incomplete();
                     }
@@ -67,10 +74,10 @@ public class HttpRequestParser {
                     // RFC 9112 우선순위: Transfer-Encoding이 있으면 chunked, 없으면 Content-Length
                     String transferEncoding = headers.getFirst("transfer-encoding");
                     if (transferEncoding != null && transferEncoding.toLowerCase().contains("chunked")) {
-                        chunkedParser = new ChunkedBodyParser();
+                        chunkedParser = new ChunkedRequestBodyParser();
                         currentState = State.BODY;
                     } else {
-                        bodyParser = new ContentLengthBodyParser();
+                        bodyParser = new ContentLengthRequestBodyParser();
                         currentState = State.BODY;
                     }
                     break;
@@ -78,7 +85,7 @@ public class HttpRequestParser {
                 case BODY:
                     if (chunkedParser != null) {
                         // Chunked 파싱
-                        BodyParser.BodyParseResult bodyResult = chunkedParser.parseBody(content, buffer, headers);
+                        RequestBodyParser.RequestBodyParseResult bodyResult = chunkedParser.parseBody(content, buffer, headers);
                         if (bodyResult.isIncomplete()) {
                             return ParseResult.incomplete();
                         } else if (bodyResult.needsTrailer()) {
@@ -91,7 +98,7 @@ public class HttpRequestParser {
                         }
                     } else {
                         // Content-Length 파싱
-                        BodyParser.BodyParseResult bodyResult = bodyParser.parseBody(content, buffer, headers);
+                        RequestBodyParser.RequestBodyParseResult bodyResult = bodyParser.parseBody(content, buffer, headers);
                         if (bodyResult.isIncomplete()) {
                             return ParseResult.incomplete();
                         } else if (bodyResult.isComplete()) {
@@ -103,7 +110,7 @@ public class HttpRequestParser {
                     
                 case TRAILER:
                     if (chunkedParser != null) {
-                        BodyParser.BodyParseResult trailerResult = chunkedParser.parseTrailer(content, buffer);
+                        RequestBodyParser.RequestBodyParseResult trailerResult = chunkedParser.parseTrailer(content, buffer);
                         if (trailerResult.isIncomplete()) {
                             return ParseResult.incomplete();
                         } else if (trailerResult.isComplete()) {

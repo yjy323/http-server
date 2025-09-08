@@ -1,10 +1,13 @@
-package com.httpserver.parser;
+package com.httpserver.parser.service;
 
-public class LineParser {
+import com.httpserver.parser.HttpParseException;
+import com.httpserver.parser.model.RequestLine;
+
+public class RequestLineParser {
     
-    public static LineParseResult parseRequestLine(String content) throws HttpParseException {
+    public static RequestLineParseResult parseRequestLine(String content) throws HttpParseException {
         if (!content.contains("\r\n")) {
-            return LineParseResult.incomplete();
+            return RequestLineParseResult.incomplete();
         }
         
         int firstCrLf = content.indexOf("\r\n");
@@ -12,26 +15,26 @@ public class LineParser {
         
         RequestLine requestLine = RequestLine.parse(requestLineStr);
         
-        return LineParseResult.complete(requestLine, firstCrLf + 2);
+        return RequestLineParseResult.complete(requestLine, firstCrLf + 2);
     }
     
-    public static class LineParseResult {
+    public static class RequestLineParseResult {
         private final boolean complete;
         private final RequestLine requestLine;
         private final int consumedBytes;
         
-        private LineParseResult(boolean complete, RequestLine requestLine, int consumedBytes) {
+        private RequestLineParseResult(boolean complete, RequestLine requestLine, int consumedBytes) {
             this.complete = complete;
             this.requestLine = requestLine;
             this.consumedBytes = consumedBytes;
         }
         
-        public static LineParseResult complete(RequestLine requestLine, int consumedBytes) {
-            return new LineParseResult(true, requestLine, consumedBytes);
+        public static RequestLineParseResult complete(RequestLine requestLine, int consumedBytes) {
+            return new RequestLineParseResult(true, requestLine, consumedBytes);
         }
         
-        public static LineParseResult incomplete() {
-            return new LineParseResult(false, null, 0);
+        public static RequestLineParseResult incomplete() {
+            return new RequestLineParseResult(false, null, 0);
         }
         
         public boolean isComplete() {

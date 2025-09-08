@@ -2,17 +2,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.httpserver.core.HttpHeaders;
-import com.httpserver.parser.HttpHeaderParser;
+import com.httpserver.parser.service.RequestHeaderParser;
 import com.httpserver.parser.HttpParseException;
 import java.util.List;
 
-public class HttpHeaderParserTest {
+public class RequestHeaderParserTest {
     
     @Test
     void testEmptyHeaders() throws HttpParseException {
         String content = "\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         assertEquals(2, result.getConsumedBytes()); // "\r\n"
@@ -28,7 +28,7 @@ public class HttpHeaderParserTest {
     void testSingleHeader() throws HttpParseException {
         String content = "Host: example.com\r\n\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         assertEquals(21, result.getConsumedBytes()); // "Host: example.com\r\n\r\n"
@@ -46,7 +46,7 @@ public class HttpHeaderParserTest {
                         "Content-Length: 25\r\n" +
                         "\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         assertEquals(3, result.getHeaderLines().size());
@@ -64,7 +64,7 @@ public class HttpHeaderParserTest {
     void testIncompleteHeaders() throws HttpParseException {
         String content = "Host: example.com\r\nContent-Type: text/plain"; // \r\n\r\n이 없음
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertFalse(result.isComplete());
         assertEquals(0, result.getConsumedBytes());
@@ -78,7 +78,7 @@ public class HttpHeaderParserTest {
                         "Accept:*/*\r\n" +
                         "\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         assertEquals(3, result.getHeaderLines().size());
@@ -95,7 +95,7 @@ public class HttpHeaderParserTest {
                         "Transfer-Encoding: chunked\r\n" +
                         "\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         assertEquals(2, result.getHeaderLines().size());
@@ -109,7 +109,7 @@ public class HttpHeaderParserTest {
     void testMissingHostHeader() throws HttpParseException {
         String content = "Content-Type: application/json\r\n\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         
@@ -126,7 +126,7 @@ public class HttpHeaderParserTest {
                         "content-length: 10\r\n" +
                         "\r\n";
         
-        HttpHeaderParser.HeaderParseResult result = HttpHeaderParser.parseHeaders(content);
+        RequestHeaderParser.RequestHeaderParseResult result = RequestHeaderParser.parseHeaders(content);
         
         assertTrue(result.isComplete());
         assertEquals(3, result.getHeaderLines().size());

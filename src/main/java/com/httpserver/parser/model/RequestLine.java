@@ -1,7 +1,8 @@
-package com.httpserver.parser;
+package com.httpserver.parser.model;
 
 import com.httpserver.core.HttpMethod;
 import com.httpserver.core.HttpVersion;
+import com.httpserver.parser.HttpParseException;
 
 public class RequestLine {
     private final HttpMethod method;
