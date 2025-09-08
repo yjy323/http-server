@@ -5,10 +5,16 @@ import com.httpserver.parser.RequestLine;
 public class HttpRequest {
     private final RequestLine requestLine;
     private final HttpHeaders headers;
+    private final byte[] body;
     
     public HttpRequest(RequestLine requestLine, HttpHeaders headers) {
+        this(requestLine, headers, new byte[0]);
+    }
+    
+    public HttpRequest(RequestLine requestLine, HttpHeaders headers, byte[] body) {
         this.requestLine = requestLine;
         this.headers = headers;
+        this.body = body != null ? body.clone() : new byte[0];
     }
     
     public RequestLine getRequestLine() {
@@ -38,6 +44,18 @@ public class HttpRequest {
     
     public boolean hasHeader(String name) {
         return headers.contains(name);
+    }
+    
+    public byte[] getBody() {
+        return body.clone();
+    }
+    
+    public String getBodyAsString() {
+        return new String(body, java.nio.charset.StandardCharsets.UTF_8);
+    }
+    
+    public boolean hasBody() {
+        return body.length > 0;
     }
     
     @Override

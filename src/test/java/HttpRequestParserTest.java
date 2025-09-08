@@ -119,4 +119,83 @@ public class HttpRequestParserTest {
         assertTrue(result.isError());
         assertEquals(505, result.getError().getHttpStatus());
     }
+    
+    @Test
+    void testPostRequestWithBody() {
+        String httpRequest = "POST /api HTTP/1.1\r\n" +
+                           "Host: example.com\r\n" +
+                           "Content-Type: application/json\r\n" +
+                           "Content-Length: 13\r\n" +
+                           "\r\n" +
+                           "Hello, World!";
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals(HttpMethod.POST, request.getMethod());
+        assertEquals("/api", request.getPath());
+        assertEquals("example.com", request.getHeader("Host"));
+        assertEquals("application/json", request.getHeader("Content-Type"));
+        assertEquals("13", request.getHeader("Content-Length"));
+        
+        assertTrue(request.hasBody());
+        assertEquals("Hello, World!", request.getBodyAsString());
+        assertEquals(13, request.getBody().length);
+    }
+    
+    @Test
+    void testPutRequestWithJsonBody() {
+        String jsonBody = "{\"name\":\"test\",\"value\":42}";
+        String httpRequest = "PUT /items/123 HTTP/1.1\r\n" +
+                           "Host: api.example.com\r\n" +
+                           "Content-Type: application/json\r\n" +
+                           "Content-Length: " + jsonBody.length() + "\r\n" +
+                           "\r\n" +
+                           jsonBody;
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals(HttpMethod.PUT, request.getMethod());
+        assertEquals("/items/123", request.getPath());
+        assertEquals(jsonBody, request.getBodyAsString());
+        assertEquals(jsonBody.length(), request.getBody().length);
+    }
+    
+    @Test
+    void testPostRequestWithZeroContentLength() {
+        String httpRequest = "POST /submit HTTP/1.1\r\n" +
+                           "Host: example.com\r\n" +
+                           "Content-Length: 0\r\n" +
+                           "\r\n";
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isComplete());
+        HttpRequest request = result.getRequest();
+        assertEquals(HttpMethod.POST, request.getMethod());
+        assertEquals("/submit", request.getPath());
+        assertFalse(request.hasBody());
+        assertEquals("", request.getBodyAsString());
+        assertEquals(0, request.getBody().length);
+    }
+    
+    @Test
+    void testIncompleteBodyRequest() {
+        String httpRequest = "POST /data HTTP/1.1\r\n" +
+                           "Host: example.com\r\n" +
+                           "Content-Length: 20\r\n" +
+                           "\r\n" +
+                           "Only 10 char"; // 20바이트 중 13바이트만
+        ByteBuffer buffer = ByteBuffer.wrap(httpRequest.getBytes(StandardCharsets.UTF_8));
+        
+        ParseResult result = parser.parse(buffer);
+        
+        assertTrue(result.isIncomplete());
+    }
 }

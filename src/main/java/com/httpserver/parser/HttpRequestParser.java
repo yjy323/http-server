@@ -70,6 +70,11 @@ public class HttpRequestParser {
                             String[] lines = headersStr.split("\r\n");
                             headerLines.addAll(Arrays.asList(lines));
                         }
+                        
+                        // 헤더 부분과 구분자를 버퍼에서 제거
+                        buffer.delete(0, headersEnd + 4);
+                        content = buffer.toString();
+                        
                         currentState = State.COMPLETE;
                     } else {
                         return ParseResult.incomplete(); // 헤더가 완전하지 않음
@@ -80,8 +85,40 @@ public class HttpRequestParser {
                     // HttpHeaders 파싱 및 검증 (Host 헤더 검증 포함)
                     HttpHeaders headers = HttpHeaders.parseAndValidate(headerLines);
                     
-                    // 완전한 HttpRequest 객체 생성
-                    HttpRequest request = new HttpRequest(requestLine, headers);
+                    // Content-Length 체크하여 바디 파싱
+                    String contentLengthStr = headers.getFirst("content-length");
+                    byte[] bodyData = new byte[0]; // 기본값: 빈 바디
+                    
+                    if (contentLengthStr != null) {
+                        try {
+                            int contentLength = Integer.parseInt(contentLengthStr);
+                            if (contentLength > 0) {
+                                // 현재 버퍼에 바디 데이터가 충분한지 확인
+                                String remainingContent = buffer.toString();
+                                byte[] remainingBytes = remainingContent.getBytes(StandardCharsets.UTF_8);
+                                
+                                if (remainingBytes.length < contentLength) {
+                                    // 바디 데이터가 부족함
+                                    return ParseResult.incomplete();
+                                }
+                                
+                                // 필요한 바디 데이터만 추출
+                                bodyData = new byte[contentLength];
+                                System.arraycopy(remainingBytes, 0, bodyData, 0, contentLength);
+                                
+                                // 처리된 바디 데이터를 버퍼에서 제거
+                                String bodyStr = new String(bodyData, StandardCharsets.UTF_8);
+                                if (buffer.toString().startsWith(bodyStr)) {
+                                    buffer.delete(0, bodyStr.length());
+                                }
+                            }
+                        } catch (NumberFormatException e) {
+                            throw new HttpParseException("Invalid Content-Length header", 400);
+                        }
+                    }
+                    
+                    // 완전한 HttpRequest 객체 생성 (바디 포함)
+                    HttpRequest request = new HttpRequest(requestLine, headers, bodyData);
                     return ParseResult.complete(request);
                     
             }
