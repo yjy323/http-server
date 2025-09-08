@@ -10,6 +10,15 @@ import com.httpserver.parser.ParseResult;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * 기존 HttpRequestParserTest - 호환성을 위해 유지
+ * 새로운 단위 테스트들은 별도 파일들로 분리됨:
+ * - LineParserTest
+ * - HttpHeaderParserTest  
+ * - ContentLengthBodyParserTest
+ * - ChunkedBodyParserTest
+ * - HttpRequestParserIntegrationTest
+ */
 public class HttpRequestParserTest {
     
     private HttpRequestParser parser;

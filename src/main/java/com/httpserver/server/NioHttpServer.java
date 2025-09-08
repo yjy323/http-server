@@ -110,6 +110,27 @@ public class NioHttpServer {
                 System.out.println("Version: " + request.getVersion());
                 System.out.println("Headers: " + request.getHeaders());
                 
+                // 바디 정보 출력 (Content-Length 및 Transfer-Encoding chunked 검증용)
+                if (request.hasBody()) {
+                    System.out.println("Body Length: " + request.getBody().length + " bytes");
+                    String bodyStr = request.getBodyAsString();
+                    if (bodyStr.length() <= 100) {
+                        System.out.println("Body Content: \"" + bodyStr + "\"");
+                    } else {
+                        System.out.println("Body Content (first 100 chars): \"" + bodyStr.substring(0, 100) + "...\"");
+                    }
+                    
+                    // Transfer-Encoding 확인
+                    String transferEncoding = request.getHeader("Transfer-Encoding");
+                    if (transferEncoding != null) {
+                        System.out.println("Transfer-Encoding: " + transferEncoding + " (chunked parsing used)");
+                    } else if (request.getHeader("Content-Length") != null) {
+                        System.out.println("Content-Length: " + request.getHeader("Content-Length") + " (Content-Length parsing used)");
+                    }
+                } else {
+                    System.out.println("Body: (empty)");
+                }
+                
                 response = SUCCESS_RESPONSE;
                 break;
                 
