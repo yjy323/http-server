@@ -78,9 +78,14 @@ public class HttpHeaders {
                 continue;
             }
             
-            // RFC R-FIELD-COLON-NO-OWS-001: 필드명과 콜론 사이 공백 금지
+            // RFC S-OBS-FOLD-REQUEST-001: Obsolete line folding 거부
             if (line.startsWith(" ") || line.startsWith("\t")) {
-                throw new HttpParseException("Header name cannot start with whitespace", 400);
+                throw new HttpParseException("Obsolete line folding not allowed", 400);
+            }
+            
+            // RFC S-BARE-CR-REQUEST-001: Bare CR 검증
+            if (line.contains("\r") && !line.endsWith("\r\n")) {
+                throw new HttpParseException("Bare CR not allowed in header", 400);
             }
             
             // 콜론 위치 찾기

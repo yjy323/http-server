@@ -105,7 +105,8 @@ public class HttpHeadersTest {
             HttpHeaders.parse(headerLines);
         });
         assertEquals(400, exception.getHttpStatus());
-        assertTrue(exception.getMessage().contains("whitespace"));
+        assertTrue(exception.getMessage().contains("Obsolete line folding") || 
+                   exception.getMessage().contains("whitespace"));
     }
     
     @Test

@@ -1,6 +1,8 @@
 package com.httpserver.server;
 
 import com.httpserver.core.HttpRequest;
+import com.httpserver.core.HttpResponse;
+import com.httpserver.core.HttpStatus;
 import com.httpserver.parser.HttpParseException;
 import com.httpserver.parser.HttpRequestParser;
 import com.httpserver.parser.model.ParseResult;
@@ -19,15 +21,19 @@ import java.util.concurrent.ConcurrentHashMap;
 public class NioHttpServer {
 
     private static final int PORT = 8080;
-    private static final String SUCCESS_RESPONSE = "HTTP/1.1 200 OK\r\n" +
-            "Content-Type: text/plain; charset=UTF-8\r\n" +
-            "Content-Length: 13\r\n" +
-            "\r\n" +
-            "Hello, World!";
     
     // 각 연결별로 파서 인스턴스를 관리
     private final ConcurrentHashMap<SocketChannel, HttpRequestParser> parsers = new ConcurrentHashMap<>();
+    private final StaticFileHandler fileHandler;
 
+    public NioHttpServer() {
+        this.fileHandler = new StaticFileHandler("src/main/resources");
+    }
+    
+    public NioHttpServer(String documentRoot) {
+        this.fileHandler = new StaticFileHandler(documentRoot);
+    }
+    
     public static void main(String[] args) {
         try {
             new NioHttpServer().start();
@@ -100,7 +106,7 @@ public class NioHttpServer {
         buffer.flip();
         ParseResult result = parser.parse(buffer);
         
-        String response;
+        HttpResponse httpResponse;
         switch (result.getStatus()) {
             case COMPLETE:
                 HttpRequest request = result.getRequest();
@@ -131,7 +137,8 @@ public class NioHttpServer {
                     System.out.println("Body: (empty)");
                 }
                 
-                response = SUCCESS_RESPONSE;
+                // 정적 파일 핸들러를 사용하여 요청 처리
+                httpResponse = fileHandler.handleRequest(request);
                 break;
                 
             case INCOMPLETE:
@@ -140,18 +147,21 @@ public class NioHttpServer {
                 
             case ERROR:
                 HttpParseException error = result.getError();
-                response = createErrorResponse(error);
+                httpResponse = createErrorResponse(error);
                 System.out.println("Parse error: " + error.getMessage());
                 break;
                 
             default:
-                response = createErrorResponse(new HttpParseException("Unknown parse status", 500));
+                httpResponse = createErrorResponse(new HttpParseException("Unknown parse status", 500));
                 break;
         }
         
         // 응답 전송
-        ByteBuffer responseBuffer = ByteBuffer.wrap(response.getBytes(StandardCharsets.UTF_8));
+        byte[] responseBytes = httpResponse.toBytes();
+        ByteBuffer responseBuffer = ByteBuffer.wrap(responseBytes);
         socketChannel.write(responseBuffer);
+        
+        System.out.println("Response sent: " + httpResponse.getStatus());
         
         // 연결 종료
         closeConnection(socketChannel);
@@ -163,24 +173,18 @@ public class NioHttpServer {
         System.out.println("Connection closed.");
     }
     
-    private String createErrorResponse(HttpParseException error) {
-        String statusLine = "HTTP/1.1 " + error.getHttpStatus() + " " + getStatusText(error.getHttpStatus()) + "\r\n";
-        String body = error.getMessage();
-        String response = statusLine +
-                "Content-Type: text/plain; charset=UTF-8\r\n" +
-                "Content-Length: " + body.getBytes(StandardCharsets.UTF_8).length + "\r\n" +
-                "\r\n" +
-                body;
-        return response;
-    }
-    
-    private String getStatusText(int status) {
-        switch (status) {
-            case 400: return "Bad Request";
-            case 405: return "Method Not Allowed";
-            case 500: return "Internal Server Error";
-            case 505: return "HTTP Version Not Supported";
-            default: return "Unknown";
+    private HttpResponse createErrorResponse(HttpParseException error) {
+        HttpStatus status;
+        try {
+            status = HttpStatus.fromCode(error.getHttpStatus());
+        } catch (IllegalArgumentException e) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
+        
+        return HttpResponse.builder()
+            .status(status)
+            .contentType("text/plain; charset=utf-8")
+            .body(error.getMessage())
+            .build();
     }
 }

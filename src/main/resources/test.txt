@@ -1,0 +1,14 @@
+This is a plain text file served by NioHttpServer.
+
+The server supports:
+- Content-Length parsing
+- Transfer-Encoding: chunked
+- Static file serving with proper MIME types
+- HEAD method support
+- ETag and Last-Modified headers for caching
+
+Testing various features:
+✓ HTTP/1.1 compliance
+✓ NIO architecture
+✓ Error handling
+✓ Request parsing

@@ -1,0 +1,22 @@
+{
+  "server": "NioHttpServer",
+  "version": "1.0",
+  "features": [
+    "HTTP/1.1 compliance",
+    "NIO architecture", 
+    "Static file serving",
+    "HEAD method support",
+    "Content-Length parsing",
+    "Transfer-Encoding chunked",
+    "MIME type detection",
+    "ETag support",
+    "Conditional requests"
+  ],
+  "status": "operational",
+  "timestamp": "2025-09-08",
+  "performance": {
+    "non_blocking_io": true,
+    "concurrent_connections": true,
+    "memory_efficient": true
+  }
+}

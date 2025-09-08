@@ -60,10 +60,57 @@ public class RequestLine {
             String requestTarget = parts[1];
             HttpVersion version = HttpVersion.fromString(parts[2]);
             
+            // URI 검증
+            validateUri(requestTarget);
+            
             return new RequestLine(method, requestTarget, version);
         } catch (HttpParseException e) {
             // HttpMethod나 HttpVersion에서 발생한 예외를 그대로 전파
             throw e;
         }
+    }
+    
+    private static void validateUri(String uri) throws HttpParseException {
+        // RFC S-REQUEST-TARGET-SP-001: URI에 공백 문자 금지
+        if (uri.contains(" ")) {
+            throw new HttpParseException("URI cannot contain space characters", 400);
+        }
+        
+        // RFC S-URI-TOO-LONG-001: URI 길이 제한 (8192 바이트)
+        if (uri.length() > 8192) {
+            throw new HttpParseException("URI too long", 414);
+        }
+        
+        // RFC S-URI-BAD-PCTENC-001: 잘못된 퍼센트 인코딩 검증
+        validatePercentEncoding(uri);
+    }
+    
+    private static void validatePercentEncoding(String uri) throws HttpParseException {
+        int i = 0;
+        while (i < uri.length()) {
+            if (uri.charAt(i) == '%') {
+                // % 다음에 2개의 16진수 문자가 와야 함
+                if (i + 2 >= uri.length()) {
+                    throw new HttpParseException("Invalid percent encoding: incomplete", 400);
+                }
+                
+                char hex1 = uri.charAt(i + 1);
+                char hex2 = uri.charAt(i + 2);
+                
+                if (!isHexDigit(hex1) || !isHexDigit(hex2)) {
+                    throw new HttpParseException("Invalid percent encoding: not hex digits", 400);
+                }
+                
+                i += 3; // % + 2 hex digits
+            } else {
+                i++;
+            }
+        }
+    }
+    
+    private static boolean isHexDigit(char c) {
+        return (c >= '0' && c <= '9') || 
+               (c >= 'A' && c <= 'F') || 
+               (c >= 'a' && c <= 'f');
     }
 }

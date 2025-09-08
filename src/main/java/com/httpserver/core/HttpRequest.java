@@ -16,7 +16,6 @@ public class HttpRequest {
         this.headers = headers;
         this.body = body != null ? body.clone() : new byte[0];
     }
-    
     public RequestLine getRequestLine() {
         return requestLine;
     }
