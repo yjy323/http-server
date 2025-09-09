@@ -1,0 +1,6 @@
+This is a nested file inside subdir1.
+
+It demonstrates that the directory listing can navigate 
+into subdirectories and show their contents as well.
+
+Path: /test-dir/subdir1/nested-file.txt

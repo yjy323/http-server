@@ -47,13 +47,6 @@ public class HttpResponse {
         return headers.getFirst(name);
     }
     
-    public void addHeader(String name, String value) {
-        // HttpResponse는 불변 객체로 설계되었지만, 
-        // 연결 관리를 위해 헤더 추가를 허용하는 임시 메서드
-        // 실제로는 Builder를 통해 처리하는 것이 더 좋은 설계
-        headers.add(name, value);
-    }
-    
     public byte[] toBytes() {
         StringBuilder response = new StringBuilder();
         

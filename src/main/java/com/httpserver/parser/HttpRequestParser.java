@@ -154,12 +154,10 @@ public class HttpRequestParser {
         // 하지만 검증 차원에서 경고할 수 있음
         
         // RFC S-TE-NO-CHUNKED-REQ-001: Transfer-Encoding이 있으면서 chunked가 아닌 경우
-        // 현재는 기존 테스트 호환성을 위해 경고만 하고 허용
         if (transferEncoding != null) {
             String te = transferEncoding.toLowerCase().trim();
             if (!te.contains("chunked")) {
-                // 향후 엄격 모드에서는 예외 발생
-                // throw new HttpParseException("Transfer-Encoding must include chunked", 400);
+                throw new HttpParseException("Transfer-Encoding must include chunked", 400);
             }
         }
         

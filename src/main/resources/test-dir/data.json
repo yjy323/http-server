@@ -1,0 +1,19 @@
+{
+    "name": "Directory Listing Test",
+    "description": "This JSON file is used to test directory listing functionality",
+    "files": [
+        "readme.txt",
+        "sample.html", 
+        "data.json"
+    ],
+    "directories": [
+        "subdir1",
+        "subdir2"
+    ],
+    "features": {
+        "html_escaping": true,
+        "file_size_formatting": true,
+        "date_formatting": true,
+        "parent_directory_link": true
+    }
+}
