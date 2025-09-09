@@ -13,13 +13,6 @@ public class RequestLineParser {
         int firstCrLf = content.indexOf("\r\n");
         String requestLineStr = content.substring(0, firstCrLf);
         
-        // RFC S-REQLINE-HEADER-GAP-001: 요청라인과 헤더 사이에 빈 줄이 있으면 안됨
-        if (content.length() > firstCrLf + 2) {
-            String afterRequestLine = content.substring(firstCrLf + 2);
-            if (afterRequestLine.startsWith("\r\n")) {
-                throw new HttpParseException("Empty line between request line and headers not allowed", 400);
-            }
-        }
         
         RequestLine requestLine = RequestLine.parse(requestLineStr);
         

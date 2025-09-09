@@ -139,6 +139,9 @@ public class NioHttpServer {
                 
                 // 정적 파일 핸들러를 사용하여 요청 처리
                 httpResponse = fileHandler.handleRequest(request);
+                
+                // HTTP/1.1 연결 관리 추가
+                addConnectionHeaders(httpResponse, request);
                 break;
                 
             case INCOMPLETE:
@@ -163,14 +166,61 @@ public class NioHttpServer {
         
         System.out.println("Response sent: " + httpResponse.getStatus());
         
-        // 연결 종료
-        closeConnection(socketChannel);
+        // HTTP/1.1 연결 관리에 따른 연결 유지/종료 결정
+        boolean shouldKeepAlive = shouldKeepConnection(httpResponse, result.getRequest());
+        if (shouldKeepAlive) {
+            // 파서 리셋하여 다음 요청 준비
+            if (parser != null) {
+                parser.reset();
+            }
+            System.out.println("Connection kept alive for next request");
+        } else {
+            closeConnection(socketChannel);
+        }
     }
     
     private void closeConnection(SocketChannel socketChannel) throws IOException {
         parsers.remove(socketChannel);
         socketChannel.close();
         System.out.println("Connection closed.");
+    }
+    
+    private void addConnectionHeaders(HttpResponse response, HttpRequest request) {
+        String connection = request.getHeader("Connection");
+        String httpVersion = request.getVersion().getVersion();
+        
+        // HTTP/1.1의 경우 기본은 keep-alive, HTTP/1.0의 경우 기본은 close
+        boolean defaultKeepAlive = "HTTP/1.1".equals(httpVersion);
+        boolean keepAlive = defaultKeepAlive;
+        
+        if (connection != null) {
+            String connValue = connection.toLowerCase().trim();
+            if (connValue.equals("close")) {
+                keepAlive = false;
+            } else if (connValue.equals("keep-alive")) {
+                keepAlive = true;
+            }
+        }
+        
+        // 응답에 적절한 Connection 헤더 추가
+        if (keepAlive) {
+            response.addHeader("Connection", "keep-alive");
+            // Keep-Alive 헤더는 선택적이지만 정보를 제공하면 유용함
+            response.addHeader("Keep-Alive", "timeout=30, max=100");
+        } else {
+            response.addHeader("Connection", "close");
+        }
+    }
+    
+    private boolean shouldKeepConnection(HttpResponse response, HttpRequest request) {
+        String responseConnection = response.getHeader("Connection");
+        if (responseConnection != null) {
+            return responseConnection.toLowerCase().contains("keep-alive");
+        }
+        
+        // Connection 헤더가 없는 경우 HTTP 버전에 따라 결정
+        String httpVersion = request != null ? request.getVersion().getVersion() : "HTTP/1.1";
+        return "HTTP/1.1".equals(httpVersion);
     }
     
     private HttpResponse createErrorResponse(HttpParseException error) {
@@ -181,10 +231,15 @@ public class NioHttpServer {
             status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
         
-        return HttpResponse.builder()
+        HttpResponse response = HttpResponse.builder()
             .status(status)
             .contentType("text/plain; charset=utf-8")
             .body(error.getMessage())
             .build();
+            
+        // 에러 응답은 보통 연결을 닫음
+        response.addHeader("Connection", "close");
+        
+        return response;
     }
 }

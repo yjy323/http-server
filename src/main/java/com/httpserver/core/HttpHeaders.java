@@ -40,7 +40,7 @@ public class HttpHeaders {
         return headers.isEmpty();
     }
     
-    private void add(String name, String value) {
+    public void add(String name, String value) {
         /*
             안전한 다중 값 헤더 처리
 
@@ -84,7 +84,8 @@ public class HttpHeaders {
             }
             
             // RFC S-BARE-CR-REQUEST-001: Bare CR 검증
-            if (line.contains("\r") && !line.endsWith("\r\n")) {
+            // split("\r\n")으로 분리된 라인은 이미 CRLF가 제거된 상태이므로 \r이 있으면 안됨
+            if (line.contains("\r")) {
                 throw new HttpParseException("Bare CR not allowed in header", 400);
             }
             

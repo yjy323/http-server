@@ -64,8 +64,18 @@ public class StaticFileHandler {
             Path filePath = Paths.get(documentRoot, relativePath);
             File file = filePath.toFile();
             
-            // Check if file exists and is readable
-            if (!file.exists() || !file.isFile() || !file.canRead()) {
+            // Check if file exists
+            if (!file.exists()) {
+                return createNotFoundResponse();
+            }
+            
+            // If it's a directory, generate directory listing
+            if (file.isDirectory()) {
+                return generateDirectoryListing(file, requestPath);
+            }
+            
+            // If it's not a file or not readable
+            if (!file.isFile() || !file.canRead()) {
                 return createNotFoundResponse();
             }
             
@@ -211,5 +221,128 @@ public class StaticFileHandler {
         }
         
         return result.toString();
+    }
+    
+    private HttpResponse generateDirectoryListing(File directory, String requestPath) {
+        try {
+            File[] files = directory.listFiles();
+            if (files == null) {
+                return createNotFoundResponse();
+            }
+            
+            // Sort files: directories first, then by name
+            java.util.Arrays.sort(files, (a, b) -> {
+                if (a.isDirectory() && !b.isDirectory()) return -1;
+                if (!a.isDirectory() && b.isDirectory()) return 1;
+                return a.getName().compareToIgnoreCase(b.getName());
+            });
+            
+            StringBuilder html = new StringBuilder();
+            html.append("<!DOCTYPE html>\n");
+            html.append("<html>\n");
+            html.append("<head>\n");
+            html.append("<title>Directory listing for ").append(escapeHtml(requestPath)).append("</title>\n");
+            html.append("<meta charset=\"utf-8\">\n");
+            html.append("<style>\n");
+            html.append("body { font-family: Arial, sans-serif; margin: 40px; }\n");
+            html.append("h1 { border-bottom: 2px solid #ddd; padding-bottom: 10px; }\n");
+            html.append("table { border-collapse: collapse; width: 100%; }\n");
+            html.append("th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #ddd; }\n");
+            html.append("th { background-color: #f5f5f5; font-weight: bold; }\n");
+            html.append("tr:hover { background-color: #f9f9f9; }\n");
+            html.append("a { text-decoration: none; color: #0066cc; }\n");
+            html.append("a:hover { text-decoration: underline; }\n");
+            html.append(".directory { color: #0066cc; font-weight: bold; }\n");
+            html.append(".file { color: #333; }\n");
+            html.append(".size { text-align: right; font-family: monospace; }\n");
+            html.append(".date { font-family: monospace; }\n");
+            html.append("</style>\n");
+            html.append("</head>\n");
+            html.append("<body>\n");
+            html.append("<h1>Directory listing for ").append(escapeHtml(requestPath)).append("</h1>\n");
+            html.append("<table>\n");
+            html.append("<thead>\n");
+            html.append("<tr><th>Name</th><th>Size</th><th>Modified</th></tr>\n");
+            html.append("</thead>\n");
+            html.append("<tbody>\n");
+            
+            // Add parent directory link if not root
+            if (!"/".equals(requestPath)) {
+                String parentPath = requestPath.endsWith("/") ? requestPath + ".." : requestPath + "/..";
+                html.append("<tr>\n");
+                html.append("<td><a href=\"").append(escapeHtml(parentPath)).append("\" class=\"directory\">[Parent Directory]</a></td>\n");
+                html.append("<td class=\"size\">-</td>\n");
+                html.append("<td class=\"date\">-</td>\n");
+                html.append("</tr>\n");
+            }
+            
+            // Add files and directories
+            for (File file : files) {
+                String fileName = file.getName();
+                String filePath = requestPath.endsWith("/") ? requestPath + fileName : requestPath + "/" + fileName;
+                
+                if (file.isDirectory()) {
+                    filePath += "/";
+                }
+                
+                html.append("<tr>\n");
+                html.append("<td><a href=\"").append(escapeHtml(filePath)).append("\" class=\"")
+                    .append(file.isDirectory() ? "directory" : "file").append("\">");
+                
+                if (file.isDirectory()) {
+                    html.append("[").append(escapeHtml(fileName)).append("/]");
+                } else {
+                    html.append(escapeHtml(fileName));
+                }
+                
+                html.append("</a></td>\n");
+                html.append("<td class=\"size\">");
+                
+                if (file.isDirectory()) {
+                    html.append("-");
+                } else {
+                    html.append(formatFileSize(file.length()));
+                }
+                
+                html.append("</td>\n");
+                html.append("<td class=\"date\">").append(formatHttpDate(file.lastModified())).append("</td>\n");
+                html.append("</tr>\n");
+            }
+            
+            html.append("</tbody>\n");
+            html.append("</table>\n");
+            html.append("<hr>\n");
+            html.append("<address>NioHttpServer/1.0</address>\n");
+            html.append("</body>\n");
+            html.append("</html>");
+            
+            return HttpResponse.builder()
+                .status(HttpStatus.OK)
+                .contentType("text/html; charset=utf-8")
+                .body(html.toString())
+                .build();
+                
+        } catch (Exception e) {
+            return HttpResponse.builder()
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType("text/plain; charset=utf-8")
+                .body("500 Internal Server Error: " + e.getMessage())
+                .build();
+        }
+    }
+    
+    private String escapeHtml(String text) {
+        return text.replace("&", "&amp;")
+                  .replace("<", "&lt;")
+                  .replace(">", "&gt;")
+                  .replace("\"", "&quot;")
+                  .replace("'", "&#x27;");
+    }
+    
+    private String formatFileSize(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return String.format("%.1f KB", bytes / 1024.0);
+        if (bytes < 1024 * 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
+        return String.format("%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0));
     }
 }

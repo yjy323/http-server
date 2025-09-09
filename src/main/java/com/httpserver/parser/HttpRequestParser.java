@@ -121,7 +121,7 @@ public class HttpRequestParser {
                             // 트레일러가 있으면 헤더에 추가
                             HttpHeaders finalHeaders = headers;
                             if (trailerResult.getTrailerLines() != null && !trailerResult.getTrailerLines().isEmpty()) {
-                                List<String> combinedHeaders = new ArrayList<>(Arrays.asList(headers.toString().split("\n")));
+                                List<String> combinedHeaders = new ArrayList<>(Arrays.asList(headers.toString().split("\r\n")));
                                 combinedHeaders.addAll(trailerResult.getTrailerLines());
                                 finalHeaders = HttpHeaders.parseAndValidate(combinedHeaders);
                             }
