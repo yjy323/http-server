@@ -77,6 +77,7 @@ public class NioHttpServer {
         
         // 새 연결에 대한 파서 인스턴스 생성
         parsers.put(socketChannel, new HttpRequestParser());
+        // INFO 레벨 유지 - 연결 수락은 중요한 정보
         System.out.println("Connection accepted: " + socketChannel.getRemoteAddress());
     }
 
@@ -90,8 +91,16 @@ public class NioHttpServer {
             return;
         }
         
-        ByteBuffer buffer = ByteBuffer.allocate(1024);
-        int bytesRead = socketChannel.read(buffer);
+        ByteBuffer buffer = ByteBuffer.allocate(8192);  // 버퍼 크기 증가
+        int bytesRead;
+        
+        try {
+            bytesRead = socketChannel.read(buffer);
+        } catch (java.net.SocketException e) {
+            // Connection reset은 정상적인 네트워크 현상 - 조용히 연결 종료
+            closeConnection(socketChannel);
+            return;
+        }
 
         if (bytesRead == -1) {
             // 클라이언트가 연결을 종료
@@ -181,9 +190,20 @@ public class NioHttpServer {
     }
     
     private void closeConnection(SocketChannel socketChannel) throws IOException {
-        parsers.remove(socketChannel);
-        socketChannel.close();
-        System.out.println("Connection closed.");
+        try {
+            String remoteAddress = socketChannel.getRemoteAddress() != null ? 
+                socketChannel.getRemoteAddress().toString() : "unknown";
+            parsers.remove(socketChannel);
+            socketChannel.close();
+            // DEBUG 레벨로 변경 - 부하 테스트 시 너무 많은 로그 방지
+            // System.out.println("Connection closed: " + remoteAddress);
+        } catch (Exception e) {
+            // 연결 종료 중 예외 발생해도 무시 - 이미 끊어진 연결일 수 있음
+            parsers.remove(socketChannel);
+            try {
+                socketChannel.close();
+            } catch (Exception ignored) {}
+        }
     }
     
     private HttpResponse addConnectionHeaders(HttpResponse response, HttpRequest request) {
